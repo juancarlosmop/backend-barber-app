@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model blocks {
+  id          Int           @id @default(autoincrement()) @db.UnsignedInt
+  provider_id Int           @db.UnsignedInt
+  start_at    DateTime      @db.DateTime(0)
+  end_at      DateTime      @db.DateTime(0)
+  reason      String?       @db.VarChar(255)
+  origin      blocks_origin @default(OTHER)
+  created_at  DateTime      @default(now()) @db.Timestamp(0)
+  updated_at  DateTime      @default(now()) @db.Timestamp(0)
+  providers   providers     @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_blocks_provider")
+
+  @@index([provider_id], map: "idx_blocks_provider")
+}
+
+model exceptions {
+  id          Int             @id @default(autoincrement()) @db.UnsignedInt
+  provider_id Int             @db.UnsignedInt
+  date        DateTime        @db.Date
+  start_time  DateTime        @db.Time(0)
+  end_time    DateTime        @db.Time(0)
+  kind        exceptions_kind
+  reason      String?         @db.VarChar(255)
+  created_at  DateTime        @default(now()) @db.Timestamp(0)
+  updated_at  DateTime        @default(now()) @db.Timestamp(0)
+  providers   providers       @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_exc_provider")
+
+  @@index([provider_id, date], map: "idx_exc_provider_date")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model landing_sections {
+  id         Int                   @id @default(autoincrement()) @db.UnsignedInt
+  type       landing_sections_type
+  order      Int                   @default(0) @db.UnsignedSmallInt
+  visible    Boolean               @default(true)
+  title      String?               @db.VarChar(200)
+  subtitle   String?               @db.VarChar(300)
+  content    String?               @db.LongText
+  created_at DateTime              @default(now()) @db.Timestamp(0)
+  updated_at DateTime              @default(now()) @db.Timestamp(0)
+}
+
+model locations {
+  id         Int         @id @default(autoincrement()) @db.UnsignedInt
+  name       String      @db.VarChar(100)
+  city       String?     @db.VarChar(100)
+  address    String?     @db.VarChar(255)
+  created_at DateTime    @default(now()) @db.Timestamp(0)
+  updated_at DateTime    @default(now()) @db.Timestamp(0)
+  providers  providers[]
+}
+
+model products {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  name        String   @db.VarChar(150)
+  description String?  @db.Text
+  price       Decimal  @db.Decimal(10, 2)
+  stock       Int      @default(0) @db.UnsignedInt
+  photo       String?  @db.VarChar(500)
+  category    String?  @db.VarChar(100)
+  active      Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+  updated_at  DateTime @default(now()) @db.Timestamp(0)
+
+  @@index([category], map: "idx_products_category")
+}
+
+model provider_services {
+  provider_id Int       @db.UnsignedInt
+  service_id  Int       @db.UnsignedInt
+  providers   providers @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_ps_provider")
+  services    services  @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_ps_service")
+
+  @@id([provider_id, service_id])
+  @@index([service_id], map: "fk_ps_service")
+}
+
+model providers {
+  id                                 Int                  @id @default(autoincrement()) @db.UnsignedInt
+  user_id                            Int?                 @db.UnsignedInt
+  name                               String               @db.VarChar(150)
+  first_name                         String?              @db.VarChar(100)
+  last_name                          String?              @db.VarChar(100)
+  phone                              String?              @db.VarChar(30)
+  gender                             providers_gender?
+  location_id                        Int?                 @db.UnsignedInt
+  photo                              String?              @db.VarChar(500)
+  active                             Boolean              @default(true)
+  specialty                          String?              @db.VarChar(200)
+  created_at                         DateTime             @default(now()) @db.Timestamp(0)
+  updated_at                         DateTime             @default(now()) @db.Timestamp(0)
+  blocks                             blocks[]
+  exceptions                         exceptions[]
+  provider_services                  provider_services[]
+  locations                          locations?           @relation(fields: [location_id], references: [id], onUpdate: Restrict, map: "fk_providers_location")
+  users_providers_user_idTousers     users?               @relation("providers_user_idTousers", fields: [user_id], references: [id], onUpdate: Restrict, map: "fk_providers_user")
+  reservations                       reservations[]
+  schedule_templates                 schedule_templates[]
+  users_users_provider_idToproviders users[]              @relation("users_provider_idToproviders")
+
+  @@index([location_id], map: "idx_providers_location")
+  @@index([user_id], map: "idx_providers_user")
+}
+
+model reservations {
+  id             Int                 @id @default(autoincrement()) @db.UnsignedInt
+  provider_id    Int                 @db.UnsignedInt
+  service_id     Int                 @db.UnsignedInt
+  customer_name  String              @db.VarChar(150)
+  customer_phone String              @db.VarChar(30)
+  start_at       DateTime            @db.DateTime(0)
+  end_at         DateTime            @db.DateTime(0)
+  status         reservations_status @default(CONFIRMED)
+  created_at     DateTime            @default(now()) @db.Timestamp(0)
+  updated_at     DateTime            @default(now()) @db.Timestamp(0)
+  providers      providers           @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_res_provider")
+  services       services            @relation(fields: [service_id], references: [id], onUpdate: Restrict, map: "fk_res_service")
+
+  @@index([provider_id, start_at], map: "idx_res_provider_start")
+  @@index([service_id], map: "idx_res_service")
+}
+
+model schedule_breaks {
+  id                   Int                @id @default(autoincrement()) @db.UnsignedInt
+  schedule_template_id Int                @db.UnsignedInt
+  start_time           DateTime           @db.Time(0)
+  end_time             DateTime           @db.Time(0)
+  schedule_templates   schedule_templates @relation(fields: [schedule_template_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_sb_template")
+
+  @@index([schedule_template_id], map: "idx_sb_template")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model schedule_templates {
+  id              Int               @id @default(autoincrement()) @db.UnsignedInt
+  provider_id     Int               @db.UnsignedInt
+  dow             Int               @db.UnsignedTinyInt
+  start_time      DateTime          @db.Time(0)
+  end_time        DateTime          @db.Time(0)
+  created_at      DateTime          @default(now()) @db.Timestamp(0)
+  updated_at      DateTime          @default(now()) @db.Timestamp(0)
+  schedule_breaks schedule_breaks[]
+  providers       providers         @relation(fields: [provider_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_st_provider")
+
+  @@index([provider_id], map: "idx_st_provider")
+}
+
+model services {
+  id                Int                 @id @default(autoincrement()) @db.UnsignedInt
+  name              String              @db.VarChar(100)
+  duration_min      Int                 @db.UnsignedSmallInt
+  price             Decimal             @db.Decimal(10, 2)
+  active            Boolean             @default(true)
+  created_at        DateTime            @default(now()) @db.Timestamp(0)
+  updated_at        DateTime            @default(now()) @db.Timestamp(0)
+  provider_services provider_services[]
+  reservations      reservations[]
+}
+
+model theme_config {
+  id                   Int      @id @default(autoincrement()) @db.UnsignedInt
+  name                 String   @db.VarChar(100)
+  color_primary        String   @default("#F59E0B") @db.VarChar(9)
+  color_primary_light  String   @default("#FCD34D") @db.VarChar(9)
+  color_primary_dark   String   @default("#D97706") @db.VarChar(9)
+  color_background     String   @default("#111827") @db.VarChar(9)
+  color_background_alt String   @default("#1F2937") @db.VarChar(9)
+  color_text           String   @default("#FFFFFF") @db.VarChar(9)
+  color_text_secondary String   @default("#9CA3AF") @db.VarChar(9)
+  font_heading         String?  @db.VarChar(200)
+  font_body            String?  @db.VarChar(200)
+  created_at           DateTime @default(now()) @db.Timestamp(0)
+  updated_at           DateTime @default(now()) @db.Timestamp(0)
+}
+
+model users {
+  id                                     Int         @id @default(autoincrement()) @db.UnsignedInt
+  email                                  String      @unique(map: "uq_users_email") @db.VarChar(150)
+  password                               String      @db.VarChar(255)
+  role                                   users_role  @default(PROVIDER)
+  provider_id                            Int?        @db.UnsignedInt
+  created_at                             DateTime    @default(now()) @db.Timestamp(0)
+  updated_at                             DateTime    @default(now()) @db.Timestamp(0)
+  providers_providers_user_idTousers     providers[] @relation("providers_user_idTousers")
+  providers_users_provider_idToproviders providers?  @relation("users_provider_idToproviders", fields: [provider_id], references: [id], onUpdate: Restrict, map: "fk_users_provider")
+
+  @@index([provider_id], map: "fk_users_provider")
+}
+
+enum landing_sections_type {
+  HERO
+  LOGO
+  FEATURES
+  GALLERY
+  TESTIMONIALS
+  CONTACT
+  FACE_ANALYZER
+}
+
+enum users_role {
+  ADMIN
+  PROVIDER
+}
+
+enum blocks_origin {
+  WALKIN
+  OTHER
+}
+
+enum exceptions_kind {
+  EXTENSION
+  RECORTE
+}
+
+enum providers_gender {
+  M
+  F
+  OTRO
+}
+
+enum reservations_status {
+  CONFIRMED
+  CANCELLED
+}
